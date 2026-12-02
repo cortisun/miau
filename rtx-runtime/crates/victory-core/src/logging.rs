@@ -59,8 +59,64 @@ pub fn init(default_level: &str) {
         .with(
             tracing_subscriber::fmt::layer()
                 .with_target(true)
-                .with_writer(std::io::stderr),
+                .with_writer(Behind::start()),
         )
         .with(file)
         .try_init();
+}
+
+/// The window's lines, written by a thread of their own: a line written to
+/// the console waits for it, and the submitting thread's lines of a second
+/// stood it 2 ms a frame in an open-world save. `VICTORY_LOG_SYNC=1`: each
+/// line written where it is logged, as before (also when no thread could be
+/// made).
+enum Behind {
+    Thread(std::sync::mpsc::Sender<Vec<u8>>),
+    Here,
+}
+
+impl Behind {
+    fn start() -> Self {
+        if std::env::var_os("VICTORY_LOG_SYNC").is_some_and(|v| v == "1") {
+            return Self::Here;
+        }
+        let (tx, rx) = std::sync::mpsc::channel::<Vec<u8>>();
+        let spawned = std::thread::Builder::new().name("victory log".into()).spawn(move || {
+            use std::io::Write;
+            while let Ok(line) = rx.recv() {
+                let mut err = std::io::stderr().lock();
+                let _ = err.write_all(&line);
+                // What came meanwhile goes out with it.
+                while let Ok(line) = rx.try_recv() {
+                    let _ = err.write_all(&line);
+                }
+                let _ = err.flush();
+            }
+        });
+        match spawned {
+            Ok(_) => Self::Thread(tx),
+            Err(_) => Self::Here,
+        }
+    }
+}
+
+impl std::io::Write for &Behind {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        match self {
+            Behind::Thread(tx) if tx.send(buf.to_vec()).is_ok() => Ok(buf.len()),
+            _ => std::io::stderr().write(buf),
+        }
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Behind {
+    type Writer = &'a Behind;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        self
+    }
 }

@@ -1,3 +1,4 @@
+mod amostrador;
 mod d3d12_core;
 mod perfil;
 mod run;
@@ -99,6 +100,7 @@ fn main() -> Result<ExitCode> {
         preparar(&args.executable, args.tudo)?;
         return Ok(ExitCode::SUCCESS);
     }
+    amostrador::start_from_env();
     let _monitor = args.memoria.then(telemetry::Monitor::start);
     run::run(
         &args.executable,

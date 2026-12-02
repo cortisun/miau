@@ -110,7 +110,47 @@ struct Last {
     /// first checks, and after the hash found a change the guard had not
     /// seen ([`hot_textures`]). 0: not checked under the guard yet.
     hot_until: u64,
+    /// Frames between the hashes of a guarded texture the guard saw no
+    /// write to (0: [`HASH_EVERY_FIRST`]); doubled at each hash that finds
+    /// it unchanged, up to [`hash_every_most`], back to the first at a
+    /// change the guard did not see.
+    every: u64,
 }
+
+/// See [`Last::every`]. With eight frames for every texture, an open-world
+/// save hashed 37.7 MB a frame of which 0.1 MB had changed, and none
+/// unseen by the guard (24 ms of digests and 14 ms of reads a frame over
+/// the threads).
+const HASH_EVERY_FIRST: u64 = 8;
+
+/// `VICTORY_TEXTURE_HASH_MOST` (a power of two; 8: every eighth frame for
+/// every texture, as before). Default 64.
+fn hash_every_most() -> u64 {
+    static N: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *N.get_or_init(|| {
+        std::env::var("VICTORY_TEXTURE_HASH_MOST")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .filter(|n| n.is_power_of_two() && *n >= HASH_EVERY_FIRST)
+            .unwrap_or(64)
+    })
+}
+
+/// Frames a texture first checked after the title's opening starts hot
+/// (`VICTORY_TEXTURE_START_HOT`, default 8): before frame
+/// [`START_HOT_UNTIL_FRAME`] it is [`HOT_FRAMES`], for the screens written
+/// through another view from their start. In the open world new textures
+/// stream in by the thousand, and each was hashed at every check for 64
+/// frames.
+fn start_hot_frames(frame: u64) -> u64 {
+    static N: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    if frame < START_HOT_UNTIL_FRAME {
+        return HOT_FRAMES;
+    }
+    *N.get_or_init(|| std::env::var("VICTORY_TEXTURE_START_HOT").ok().and_then(|v| v.parse().ok()).unwrap_or(8))
+}
+
+const START_HOT_UNTIL_FRAME: u64 = 3000;
 
 /// Frames a guarded texture is hashed at every check from its first check,
 /// and after the hash found a change the guard did not see.
@@ -1481,26 +1521,36 @@ impl Staging {
             && *GUARD.get_or_init(|| std::env::var_os("VICTORY_TEXTURE_GUARD").is_none_or(|v| v != "0"))
             && let Some((now, written)) = waited(1, || crate::watch::writes(start, start + size, true))
         {
-            const HASH_EVERY: u64 = 8;
             let unwritten = last.asked != 0 && written.iter().all(|&(_, w)| w <= last.asked);
             last.asked = now;
             let frame = crate::frame::current();
+            if last.every == 0 {
+                last.every = HASH_EVERY_FIRST;
+            }
             let turn = frame
                 .wrapping_add((start >> 16) as u64)
-                .is_multiple_of(HASH_EVERY);
+                .is_multiple_of(last.every);
             // A texture starts hot: one written that way from its first
             // frames on changes before the hash has ever caught it.
             if last.hot_until == 0 {
-                last.hot_until = frame + HOT_FRAMES;
+                last.hot_until = frame + start_hot_frames(frame);
             }
             let hot = hot_textures() && frame < last.hot_until;
             if !exact && unwritten && !turn && !hot {
                 return 0;
             }
             blind = unwritten;
+            // Unchanged at this hash: the next one later. (`found_blind`
+            // puts it back when the hash finds a change.)
+            if blind && turn && !hot {
+                last.every = (last.every * 2).min(hash_every_most());
+            }
         }
         // A change the guard did not see: hashed at every check for a while.
         let found_blind = |last: &mut Last| {
+            if blind {
+                last.every = HASH_EVERY_FIRST;
+            }
             if blind && hot_textures() {
                 last.hot_until = crate::frame::current() + HOT_FRAMES;
                 #[cfg(feature = "diagnostics")]
