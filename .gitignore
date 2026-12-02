@@ -1,0 +1,14 @@
+**/target/
+**/cache/
+**/compat-cache/
+**/dados/
+**/compat-dados/
+**/saves/
+*.exe
+*.dll
+*.pdb
+*.dmp
+*.log
+*.rpf
+.env
+.env.*

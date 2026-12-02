@@ -1,0 +1,26 @@
+[package]
+name = "compat-launcher"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+victory-core.workspace = true
+victory-game.workspace = true
+victory-gpu.workspace = true
+victory-hle.workspace = true
+victory-loader.workspace = true
+
+[features]
+diagnostics = [
+    "victory-core/diagnostics",
+    "victory-hle/diagnostics",
+    "victory-loader/diagnostics",
+]
+
+[lints]
+workspace = true
