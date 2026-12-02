@@ -260,10 +260,17 @@ void keep(uint3 at : SV_DispatchThreadID) {
 [numthreads(1, 1, 1)]
 void mean() {
     float3 sum = 0;
-    for (uint i = 0; i < CELLS; i++) sum += cells[i].rgb;
+    // And, in .a, the geometric mean of their brightness: what most of the
+    // room sends out, which a window or a lamp in a dark room does not
+    // raise as it raises the mean (the air's bound, `clear_air`).
+    float logs = 0;
+    for (uint i = 0; i < CELLS; i++) {
+        sum += cells[i].rgb;
+        logs += log(max(dot(cells[i].rgb, LUMA), 1e-4));
+    }
     float4 was = cells[CELLS];
-    float3 now = sum / CELLS;
-    cells[CELLS] = float4(was.a > 0.0 ? lerp(was.rgb, now, follow) : now, 1.0);
+    float4 now = float4(sum / CELLS, exp(logs / CELLS));
+    cells[CELLS] = was.a > 0.0 ? lerp(was, now, follow) : now;
 }
 #endif
 
@@ -314,7 +321,9 @@ void gather(uint3 at : SV_DispatchThreadID) {
 RWTexture3D<float3> scattered : register(u0);
 // No more than a multiple of the light around: of the room as the last
 // seconds showed it, and of the surface seen in this direction (towards a
-// window the air outside may be as bright as the sky is).
+// window the air outside may be as bright as the sky is). The room's
+// typical brightness, not its mean: in a dark room with a bright window
+// or lamp the mean let the air shine over walls, furniture and hands.
 [RootSignature(RS)]
 [numthreads(8, 8, 2)]
 void clear_air(uint3 at : SV_DispatchThreadID) {
@@ -325,7 +334,8 @@ void clear_air(uint3 at : SV_DispatchThreadID) {
     uint at0 = (q.y * PX + q.x) * 3;
     float3 seen_there = float3(points[at0].w, points[at0 + 1].w, points[at0 + 2].w);
     float far = float(at.z) / float(d);
-    float cap = air * lerp(dot(cells[CELLS].rgb, LUMA), dot(seen_there, LUMA), far);
+    float room = cells[CELLS].a;
+    float cap = air * lerp(room, min(dot(seen_there, LUMA), room * 8.0), far);
     float3 c = scattered[at];
     float has = dot(c, LUMA);
     if (has > cap) scattered[at] = c * (cap / has);

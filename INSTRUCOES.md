@@ -94,6 +94,7 @@ Exemplo, com DLSS em modo desempenho e geração de quadros:
 | Tela preta ou engasgos fortes no começo | Rode o `preparar.cmd` e confira se a pasta `cache` existe. |
 | "Arquivo não encontrado" na janela de texto | O caminho do jogo no `.cmd` está errado. Corrija a linha `set "JOGO=..."`. |
 | Geração de quadros não liga | Faltam os arquivos da NVIDIA (veja a seção 7). Enquanto isso, use `jogar.cmd`. |
+| Névoa forte em interiores escuros | Já corrigido na versão de 2026-12-02. Se ainda incomodar, ponha `set "VICTORY_AMBIENT_AIR=0.5"` (ou `0.25`) no `.cmd`, como na seção 8. |
 | Alguma textura não atualiza (fica parada ou velha) | Use os ajustes da seção 8 para voltar ao comportamento antigo das texturas. |
 | O jogo fecha sozinho | Abra de novo. Se repetir, guarde o texto da janela preta para análise. |
 
@@ -119,6 +120,13 @@ set "VICTORY_TEXTURE_START_HOT=64"
 
 rem Log escrito direto, como antes
 set "VICTORY_LOG_SYNC=1"
+```
+
+A névoa dos interiores é limitada pela luz típica do ambiente. O padrão é `1`;
+quanto menor o número, menos névoa (`0.5`, `0.25`). Para mudar:
+
+```
+set "VICTORY_AMBIENT_AIR=0.5"
 ```
 
 O áudio numa thread à parte é experimental e vem desligado. Neste jogo ele
