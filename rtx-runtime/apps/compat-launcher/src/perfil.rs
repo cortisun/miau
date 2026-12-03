@@ -68,7 +68,9 @@ const SETTINGS: &[(&str, &str)] = &[
 ];
 
 /// Must run before any thread is started.
-pub fn apply(dlss: Option<&str>, series_x: bool, fps: u32, framegen: bool) {
+/// `series_x`: the Series X picture (`1440`, `1080to1440`, `4k`); `framegen`: frames shown
+/// for each one rendered.
+pub fn apply(dlss: Option<&str>, series_x: Option<&str>, fps: u32, framegen: Option<u32>) {
     let set = |k: &str, v: &str| match std::env::var_os(k) {
         // SAFETY: called first thing in `main`, before any thread exists.
         None => unsafe { std::env::set_var(k, v) },
@@ -82,8 +84,10 @@ pub fn apply(dlss: Option<&str>, series_x: bool, fps: u32, framegen: bool) {
     // Measured in the open world on an i5-10400F and RTX 4070 SUPER: 94 -> 84 ms a frame.
     set("VICTORY_PORT_CONSTANTS", "1");
     set("VICTORY_FRAME_INTERVAL_US", &(1_000_000 / fps).to_string());
-    if series_x {
-        set("VICTORY_NATIVE_1440P", "1");
+    match series_x {
+        Some("1440") => set("VICTORY_NATIVE_1440P", "1"),
+        Some("1080to1440") => set("VICTORY_RENDER_1080P", "1"),
+        _ => {}
     }
     if let Some(mode) = dlss
         && let Some(dir) = streamline()
@@ -91,9 +95,9 @@ pub fn apply(dlss: Option<&str>, series_x: bool, fps: u32, framegen: bool) {
         set("VICTORY_DLSS", "1");
         set("VICTORY_DLSS_MODE", mode);
         set("VICTORY_STREAMLINE_DIR", &dir.to_string_lossy());
-        if framegen {
+        if let Some(x) = framegen {
             set("VICTORY_FRAMEGEN", "1");
-            set("VICTORY_FRAMEGEN_X", "2");
+            set("VICTORY_FRAMEGEN_X", &x.to_string());
             set("VICTORY_TEXTURE_ROOM_PERCENT", "80");
         }
     }

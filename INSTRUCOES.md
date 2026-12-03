@@ -21,6 +21,7 @@ Medido num save no mundo aberto (i5-10400F, RTX 4070 SUPER):
 | `compat_launcher.pdb` | Símbolos para diagnóstico. Pode ficar aqui sem problema. |
 | `cache\` | Shaders já compilados. Não apague: sem ele, o jogo engasga e pode aparecer tela preta. |
 | `dados\` | A **cópia** do seu save. O jogo grava aqui. |
+| `configuracoes-f1.txt` | O que você mudou no menu F1. Ele é criado na primeira mudança. Apague o arquivo para voltar ao padrão. |
 
 Os `.cmd` apontam para o jogo num caminho como este (troque pelo seu):
 
@@ -42,6 +43,15 @@ Se o jogo estiver em outro lugar, abra o `.cmd` no Bloco de Notas e corrija a li
 4. Para sair, feche o jogo. Depois aperte uma tecla na janela de texto.
 
 Se a geração de quadros der problema, use `jogar.cmd`.
+
+### Menu de opções (F1)
+
+Aperte **F1** no jogo. Use as setas para cima e para baixo para escolher e as
+setas para os lados para mudar. Cada mudança é salva na hora em
+`configuracoes-f1.txt` e vale toda vez que você abrir o jogo, por cima das opções
+do `.cmd`. As opções marcadas com LIVE mudam na hora. As outras valem depois de
+**SAVE AND RESTART NOW**, ou da próxima vez que você abrir o jogo. **RESET ALL TO
+PLAY DEFAULTS** apaga o arquivo.
 
 ---
 
@@ -66,7 +76,8 @@ Se a geração de quadros der problema, use `jogar.cmd`.
 
 ## 5. Opções do lançador (para quem quer ajustar)
 
-Para mudar uma opção, edite a última linha de `compat-launcher.exe ...` no `.cmd`:
+Para mudar uma opção, use o menu F1 (seção 2), ou edite a linha do
+`compat-launcher.exe ...` no `.cmd`. O que foi salvo pelo F1 vale por cima do `.cmd`.
 
 | Opção | O que faz |
 |---|---|

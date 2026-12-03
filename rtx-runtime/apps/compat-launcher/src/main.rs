@@ -1,5 +1,6 @@
 mod amostrador;
 mod d3d12_core;
+mod menu_f1;
 mod perfil;
 mod run;
 #[path = "../../victory/src/shader.rs"]
@@ -91,14 +92,37 @@ fn main() -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     let args = Args::parse();
+    let mut args = args;
+    // The menu's PRELOAD SHADERS restarts with VICTORY_PRELOAD=1: shaders first, then play.
+    // (Read before the menu's file puts the first start's variables back.)
+    let preload = std::env::var_os("VICTORY_PRELOAD").is_some_and(|v| v == "1");
+    // SAFETY: no thread started yet.
+    unsafe { std::env::remove_var("VICTORY_PRELOAD") };
+    // What the F1 menu saved (configuracoes-f1.txt beside this program) goes over the options.
+    let mut escolhas = menu_f1::Escolhas {
+        dlss: args.dlss.clone(),
+        framegen: args.framegen.then_some(2),
+        fps: args.fps,
+        series_x: matches!(args.console, Console::SeriesX),
+        res: "1440".to_owned(),
+    };
+    if args.execute {
+        menu_f1::before_profile(&mut escolhas);
+        args.console = if escolhas.series_x { Console::SeriesX } else { Console::SeriesS };
+    }
     if !args.sem_perfil_rtx {
-        let dlss = (args.dlss != "off").then_some(args.dlss.as_str());
-        perfil::apply(dlss, matches!(args.console, Console::SeriesX), args.fps, args.framegen);
+        let dlss = (escolhas.dlss != "off").then_some(escolhas.dlss.as_str());
+        perfil::apply(dlss, escolhas.series_x.then_some(escolhas.res.as_str()), escolhas.fps, escolhas.framegen);
+    }
+    if args.execute {
+        menu_f1::after_profile(&escolhas);
     }
     victory_core::logging::init("info");
-    if args.preparar {
+    if args.preparar || (preload && args.execute) {
         preparar(&args.executable, args.tudo)?;
-        return Ok(ExitCode::SUCCESS);
+        if args.preparar {
+            return Ok(ExitCode::SUCCESS);
+        }
     }
     amostrador::start_from_env();
     let _monitor = args.memoria.then(telemetry::Monitor::start);
